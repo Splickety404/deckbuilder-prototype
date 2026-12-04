@@ -121,6 +121,20 @@ function artUrl(fileId, fileName, lastUpdated) {
 // button (ends in .apps.googleusercontent.com). Not a secret.
 const OAUTH_CLIENT_ID = '1053912607552-pvrm9heedm4floaohv1olp5k5mdp95lq.apps.googleusercontent.com';
 
+// TEMPORARY: while true, the game room (room.html) works without a Google
+// account. A caller who sends no sign-in at all is a "guest", treated like
+// someone who has been given access to the GUEST_SET_FOLDER_IDS sets and nothing
+// else: those sets' cards load, any other set's cards show as "Classified", and
+// boards/precons are listed only if they use no cards from other sets.
+// Everything else (deckbuilder, set list, card history, feedback, Card Updater)
+// still needs sign-in. Set to false and redeploy to lock the room again, along
+// with REQUIRE_GOOGLE_SIGN_IN in src/room/js/01a-config-private.js.
+const ROOM_OPEN_TO_PUBLIC = true;
+const GUEST_SET_FOLDER_IDS = ['1HpQ4c78LqzR_QDK288KMav8wjKSWT9B0']; // Echo of Omens, Set 1
+function guestCanAccessFolder(folderId) {
+  return ROOM_OPEN_TO_PUBLIC && GUEST_SET_FOLDER_IDS.indexOf(folderId) !== -1;
+}
+
 // Every GAME that exists, by label + the Drive folder that CONTAINS that
 // game's set folders. Add one line here whenever a new game exists — that's
 // the only step needed to register it. A game's individual SETS are never
@@ -507,7 +521,8 @@ function getCardsBySheetId(sheetId, idToken, callback) {
   let result;
   try {
     const v = verifyIdToken(idToken);
-    if (!v.email) throw new Error('Not signed in, or your sign-in has expired — please sign in again. [debug: ' + v.reason + ']');
+    const guest = ROOM_OPEN_TO_PUBLIC && !idToken;
+    if (!v.email && !guest) throw new Error('Not signed in, or your sign-in has expired — please sign in again. [debug: ' + v.reason + ']');
     const match = getKnownSetSheets().find(s => s.sheetId === sheetId);
     if (!match) throw new Error('Unknown sheet.');
 
@@ -517,7 +532,7 @@ function getCardsBySheetId(sheetId, idToken, callback) {
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
 
-    if (!emailCanAccessFolder(v.email, match.folderId)) {
+    if (!(guest ? guestCanAccessFolder(match.folderId) : emailCanAccessFolder(v.email, match.folderId))) {
       const idCol = headers.indexOf('id');
       const ids = idCol === -1 ? [] : data.slice(1).map(row => row[idCol]).filter(Boolean);
       result = { ok: true, classified: true, ids: ids };
@@ -2151,12 +2166,13 @@ function getPrecons(gameFolderId, idToken, callback) {
   let result;
   try {
     const v = verifyIdToken(idToken);
-    if (!v.email) throw new Error('Not signed in, or your sign-in has expired — please sign in again. [debug: ' + v.reason + ']');
+    const guest = ROOM_OPEN_TO_PUBLIC && !idToken;
+    if (!v.email && !guest) throw new Error('Not signed in, or your sign-in has expired — please sign in again. [debug: ' + v.reason + ']');
     const game = KNOWN_GAMES.find(g => g.folderId === gameFolderId);
     if (!game) throw new Error('Unknown game.');
     const sets = getSetsForGame(game);
     const canSee = {};
-    sets.forEach(s => { try { canSee[s.folderId] = emailCanAccessFolder(v.email, s.folderId); } catch (e) { canSee[s.folderId] = false; } });
+    sets.forEach(s => { try { canSee[s.folderId] = guest ? guestCanAccessFolder(s.folderId) : emailCanAccessFolder(v.email, s.folderId); } catch (e) { canSee[s.folderId] = false; } });
     if (!sets.some(s => canSee[s.folderId])) throw new Error('You do not have access to this game.');
 
     const setOf = cardSetIndex(gameFolderId, sets);
@@ -2199,8 +2215,8 @@ function getPrecons(gameFolderId, idToken, callback) {
     boards.sort((a, b) => String(a.name).localeCompare(String(b.name)));
     let canEdit = false;
     try {
-      canEdit = emailCanEditFolder(v.email, gameFolderId)
-        || sets.some(s => canSee[s.folderId] && emailCanEditFolder(v.email, s.folderId));
+      canEdit = !guest && (emailCanEditFolder(v.email, gameFolderId)
+        || sets.some(s => canSee[s.folderId] && emailCanEditFolder(v.email, s.folderId)));
     } catch (e) { /* treat as no */ }
     result = { ok: true, canEdit: canEdit, decks: decks, boards: boards };
   } catch (err) {

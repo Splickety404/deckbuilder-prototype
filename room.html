@@ -799,9 +799,13 @@ body.force-cursor-ns, body.force-cursor-ns *{cursor:ns-resize!important;}
 <div id="signin-gate">
   <div class="signin-box">
     <h1>GAME ROOM</h1>
-    <p>Sign in with the Google account you were given access with. Cards from sets you're not authorized for will still show up on the table when someone else brings them in — just as "Classified" instead of their real face.</p>
+    <p id="signinIntro">Sign in with the Google account you were given access with. Cards from sets you're not authorized for will still show up on the table when someone else brings them in — just as "Classified" instead of their real face.</p>
     <div class="signin-handoff" id="signinHandoff" style="display:none;"></div>
     <div id="googleSignInButton"></div>
+    <form id="guestEntry" style="display:none;width:100%;">
+      <input type="text" id="guestNameInput" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="nickname" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+      <button type="submit" class="btn btn-accent" style="width:100%;justify-content:center;">Continue</button>
+    </form>
     <div class="signin-spinner" id="signinSpinner" style="display:none;"></div>
     <div class="signin-status" id="signinStatus"></div>
     <div class="signin-error" id="signinError"></div>
@@ -1657,6 +1661,12 @@ const ROOM_SHEET_ID = '1bcUd6qaDY72yGtSR5KBCtzSCZaBUtNL9PT9A7tKMXNI';
 // is served from the same origin (e.g. the same GitHub Pages domain) as
 // deckbuilder.html, reusing the id here needs no extra setup in Google Cloud
 // Console at all.
+// TEMPORARY: while false, anyone with the link can use the room — the start
+// screen asks for a name instead of a Google account. Set back to true to
+// require Google sign-in again (nothing was removed). Code.gs has the matching
+// switch, ROOM_OPEN_TO_PUBLIC, which is what really controls who can load
+// cards: change both together, and redeploy Code.gs.
+const REQUIRE_GOOGLE_SIGN_IN = false;
 const GOOGLE_CLIENT_ID = '1053912607552-pvrm9heedm4floaohv1olp5k5mdp95lq.apps.googleusercontent.com';
 
 /* =========================================================================
@@ -1675,6 +1685,7 @@ const GOOGLE_CLIENT_ID = '1053912607552-pvrm9heedm4floaohv1olp5k5mdp95lq.apps.go
      handoffNote(h) / boardLinkNote() / showStartNote(text)   what the start screen says about an incoming deck / board link
      syncTransport / syncUnavailableHint   how players are connected (see 19a)
    This is the Google Apps Script implementation — unchanged behavior, moved. */
+const startVerb = ()=> REQUIRE_GOOGLE_SIGN_IN ? 'Sign in' : 'Enter your name';
 const roomServices = {
   logEvent(type, envelope){
     fetch(ROOM_WEBAPP_URL, {
@@ -1700,10 +1711,10 @@ const roomServices = {
   },
   handoffNote(h){
     return h.mode==='join'
-      ? `Sign in to join room ${String(h.code||'').toUpperCase()} with "${h.deck.name||'your deck'}".`
-      : `Sign in to open a new room${h.boardName ? ` on "${h.boardName}"` : ''} with "${h.deck.name||'your deck'}".`;
+      ? `${startVerb()} to join room ${String(h.code||'').toUpperCase()} with "${h.deck.name||'your deck'}".`
+      : `${startVerb()} to open a new room${h.boardName ? ` on "${h.boardName}"` : ''} with "${h.deck.name||'your deck'}".`;
   },
-  boardLinkNote(){ return 'Sign in to open a new room with this game\'s board.'; },
+  boardLinkNote(){ return `${startVerb()} to open a new room with this game's board.`; },
   async fetchHistory(){
     const url = `${ROOM_WEBAPP_URL}?pollRoom=${encodeURIComponent(state.sessionCode)}&sheetId=${encodeURIComponent(ROOM_SHEET_ID)}&since=0&_=${Date.now()}`;
     const res = await fetch(url);
@@ -1968,7 +1979,30 @@ function onGoogleSignIn(response){
   startRoom({ name, label: name + (state.userEmail ? ` (${state.userEmail})` : '') });
 }
 
-initGoogleSignIn();
+/* ---------- Guest entry (REQUIRE_GOOGLE_SIGN_IN = false) ----------
+   Same start screen, but it asks for a name instead of a Google account.
+   state.idToken stays empty, which the backend treats as "guest". */
+const LS_GUEST_NAME_KEY = 'eoo_room_guest_name';
+function initGuestEntry(){
+  document.getElementById('signinIntro').style.display = 'none';
+  document.getElementById('googleSignInButton').style.display = 'none';
+  document.getElementById('guestEntry').style.display = '';
+  document.getElementById('btnRoomFeedback').style.display = 'none'; // feedback is tied to a verified email
+  const input = document.getElementById('guestNameInput');
+  try{ input.value = localStorage.getItem(LS_GUEST_NAME_KEY) || ''; }catch(e){}
+  document.getElementById('guestEntry').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const name = input.value.trim();
+    if(!name){ setSigninError('Enter a name so the other players know who you are.'); return; }
+    setSigninError('');
+    try{ localStorage.setItem(LS_GUEST_NAME_KEY, name); }catch(err){}
+    hideSigninGate();
+    startRoom({ name, label: name });
+  });
+  input.focus();
+}
+
+if(REQUIRE_GOOGLE_SIGN_IN) initGoogleSignIn(); else initGuestEntry();
 /* =========================================================================
    START — whatever start screen the build uses (see 02a in the private build)
    ends up here once it knows who is playing. Carries on into a

@@ -23,9 +23,13 @@
 <div id="signin-gate">
   <div class="signin-box">
     <h1>GAME ROOM</h1>
-    <p>Sign in with the Google account you were given access with. Cards from sets you're not authorized for will still show up on the table when someone else brings them in — just as "Classified" instead of their real face.</p>
+    <p id="signinIntro">Sign in with the Google account you were given access with. Cards from sets you're not authorized for will still show up on the table when someone else brings them in — just as "Classified" instead of their real face.</p>
     <div class="signin-handoff" id="signinHandoff" style="display:none;"></div>
     <div id="googleSignInButton"></div>
+    <form id="guestEntry" style="display:none;width:100%;">
+      <input type="text" id="guestNameInput" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="nickname" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+      <button type="submit" class="btn btn-accent" style="width:100%;justify-content:center;">Continue</button>
+    </form>
     <div class="signin-spinner" id="signinSpinner" style="display:none;"></div>
     <div class="signin-status" id="signinStatus"></div>
     <div class="signin-error" id="signinError"></div>

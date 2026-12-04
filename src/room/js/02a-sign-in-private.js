@@ -56,4 +56,27 @@ function onGoogleSignIn(response){
   startRoom({ name, label: name + (state.userEmail ? ` (${state.userEmail})` : '') });
 }
 
-initGoogleSignIn();
+/* ---------- Guest entry (REQUIRE_GOOGLE_SIGN_IN = false) ----------
+   Same start screen, but it asks for a name instead of a Google account.
+   state.idToken stays empty, which the backend treats as "guest". */
+const LS_GUEST_NAME_KEY = 'eoo_room_guest_name';
+function initGuestEntry(){
+  document.getElementById('signinIntro').style.display = 'none';
+  document.getElementById('googleSignInButton').style.display = 'none';
+  document.getElementById('guestEntry').style.display = '';
+  document.getElementById('btnRoomFeedback').style.display = 'none'; // feedback is tied to a verified email
+  const input = document.getElementById('guestNameInput');
+  try{ input.value = localStorage.getItem(LS_GUEST_NAME_KEY) || ''; }catch(e){}
+  document.getElementById('guestEntry').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const name = input.value.trim();
+    if(!name){ setSigninError('Enter a name so the other players know who you are.'); return; }
+    setSigninError('');
+    try{ localStorage.setItem(LS_GUEST_NAME_KEY, name); }catch(err){}
+    hideSigninGate();
+    startRoom({ name, label: name });
+  });
+  input.focus();
+}
+
+if(REQUIRE_GOOGLE_SIGN_IN) initGoogleSignIn(); else initGuestEntry();

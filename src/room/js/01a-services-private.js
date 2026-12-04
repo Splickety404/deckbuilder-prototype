@@ -14,6 +14,7 @@
      handoffNote(h) / boardLinkNote() / showStartNote(text)   what the start screen says about an incoming deck / board link
      syncTransport / syncUnavailableHint   how players are connected (see 19a)
    This is the Google Apps Script implementation — unchanged behavior, moved. */
+const startVerb = ()=> REQUIRE_GOOGLE_SIGN_IN ? 'Sign in' : 'Enter your name';
 const roomServices = {
   logEvent(type, envelope){
     fetch(ROOM_WEBAPP_URL, {
@@ -39,10 +40,10 @@ const roomServices = {
   },
   handoffNote(h){
     return h.mode==='join'
-      ? `Sign in to join room ${String(h.code||'').toUpperCase()} with "${h.deck.name||'your deck'}".`
-      : `Sign in to open a new room${h.boardName ? ` on "${h.boardName}"` : ''} with "${h.deck.name||'your deck'}".`;
+      ? `${startVerb()} to join room ${String(h.code||'').toUpperCase()} with "${h.deck.name||'your deck'}".`
+      : `${startVerb()} to open a new room${h.boardName ? ` on "${h.boardName}"` : ''} with "${h.deck.name||'your deck'}".`;
   },
-  boardLinkNote(){ return 'Sign in to open a new room with this game\'s board.'; },
+  boardLinkNote(){ return `${startVerb()} to open a new room with this game's board.`; },
   async fetchHistory(){
     const url = `${ROOM_WEBAPP_URL}?pollRoom=${encodeURIComponent(state.sessionCode)}&sheetId=${encodeURIComponent(ROOM_SHEET_ID)}&since=0&_=${Date.now()}`;
     const res = await fetch(url);
