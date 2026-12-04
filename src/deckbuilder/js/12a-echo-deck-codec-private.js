@@ -39,6 +39,29 @@ const EchoDeckCodec = {
     d.schemeIds = file.schemeIds || [];
     d.foilIds = new Set(file.foilIds || []);
   },
+  // Decklists from the other Echo deck program: {name, side, leader, stage, objective, main:[{count,id,name}],
+  // schemes:[{id,name}]}. "stage" is the Domination/Quest and "objective" the Stronghold/Resistance, but
+  // each is slotted by its card type, so the labels don't matter. find(entry) gives the card, or null.
+  fromOutsideJson(file, find){
+    const get = e=> e ? find(e) : null;
+    const leader = get(file.leader);
+    const side = String(file.side||'').toLowerCase();
+    const out = {
+      deckType: EchoGame.deckKeys.includes(side) ? side : leader && leader.type==='C - Champion' ? 'champion' : 'overlord',
+      name: file.name || '', leaderId: leader ? leader.id : null, deckCards: {}, schemeIds: [],
+    };
+    [get(file.stage), get(file.objective)].filter(Boolean).forEach(c=>{
+      if(c.type==='O - Domination' || c.type==='C - Quest'){ out.bonusCardId = c.id; out.bonusAspect = c.aspect || ''; }
+      else out.extraCardId = c.id;
+    });
+    file.main.forEach(e=>{
+      const c = get(e);
+      if(c) out.deckCards[c.id] = (out.deckCards[c.id]||0) + (Number(e.count)||1);
+    });
+    (file.schemes||[]).forEach(e=>{ const c = get(e); if(c) out.schemeIds.push(c.id); });
+    if(!leader && !Object.keys(out.deckCards).length) throw new Error('none of that deck\'s cards are in the loaded card sets');
+    return out;
+  },
   textSetupLines(d){
     const leader = getLeader();
     const bonusCard = getBonusCard();

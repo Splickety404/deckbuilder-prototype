@@ -164,7 +164,30 @@ function addImportedCards(cards){
   toast(`${cards.length} card${cards.length===1?'':'s'} added to your deck.`);
 }
 
+// Finds a card by name: exactly, or else ignoring case/punctuation/extra spaces and a trailing "(…)".
+function cardNameFinder(){
+  const norm = s=> String(s).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const byName = new Map(), byNorm = new Map();
+  state.cards.forEach(c=>{
+    if(!byName.has(c.name)) byName.set(c.name, c);
+    const k = norm(c.name); if(!byNorm.has(k)) byNorm.set(k, c);
+  });
+  return name=> byName.get(name) || byNorm.get(norm(name.replace(/\s*[\[(][^\])]*[\])]\s*$/, ''))) || byNorm.get(norm(name));
+}
+
 function importDeckFromJson(d, opts={}){
+  // A decklist from another program: the game's codec rewrites it as one of our own deck files,
+  // then it imports like any other. Cards are matched by id first (names change), then by name.
+  const unmatched = [];
+  if(d && !d.deckType && Array.isArray(d.main) && deckCodec().fromOutsideJson){
+    const byName = cardNameFinder();
+    d = deckCodec().fromOutsideJson(d, e=>{
+      const card = state.byId.get(e.id) || (e.name && byName(String(e.name)));
+      if(!card) unmatched.push(e.name || e.id || '?');
+      return card || null;
+    });
+  }
+  const missing = unmatched.length ? ` ${unmatched.length} card(s) not found: ${unmatched.slice(0,3).join(', ')}${unmatched.length>3?'…':''}.` : '';
   if(d && !d.deckType && Array.isArray(d.cards)){ importBoosterFromJson(d); return; }
   if(!d || !d.deckType) throw new Error('not a recognized deck file');
   if(opts.add){
@@ -177,6 +200,7 @@ function importDeckFromJson(d, opts={}){
     const cards = ids.map(id=>state.byId.get(id)).filter(Boolean);
     if(!cards.length) throw new Error('none of that deck\'s cards are in the loaded card sets');
     addImportedCards(cards);
+    if(missing) toast('Cards added to your decks.'+missing);
     return;
   }
   state.deckType = d.deckType; deckCodec().applyJson(d, curDeck());
@@ -186,7 +210,7 @@ function importDeckFromJson(d, opts={}){
   curDeck().sourceExportedAt = d.exportedAt || null;
   curDeck().preconFileId = null; // set again by loadPreconDeck when this came from one
   renderAll();
-  toast('Deck imported.');
+  toast('Deck imported.'+missing);
 }
 
 // A booster .json file ({special, cards:[{id, name, foil, ...}]}, as written by the booster
@@ -210,13 +234,9 @@ function importBoosterFromJson(d){
 // matches names ignoring case/punctuation/extra spaces, and picks up an export date from a
 // line like "# Exported: …" / "Export date: …" if one is present (used for "changed since").
 function importDeckFromText(text, opts={}){
-  const norm = s=> String(s).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const byName = new Map(), byNorm = new Map();
-  state.cards.forEach(c=>{
-    if(!byName.has(c.name)) byName.set(c.name, c);
-    const k = norm(c.name); if(!byNorm.has(k)) byNorm.set(k, c);
-  });
-  const findCard = name=> byName.get(name) || byNorm.get(norm(name.replace(/\s*[\[(][^\])]*[\])]\s*$/, ''))) || byNorm.get(norm(name));
+  // The contents of a .json deck file, pasted as text.
+  if(text.trim().startsWith('{')){ importDeckFromJson(JSON.parse(text), opts); return; }
+  const findCard = cardNameFinder();
 
   const ctx = { section: null, exportedAtVal: null, deckLines: [] };
   let deckName = '', sawCountLine = false;

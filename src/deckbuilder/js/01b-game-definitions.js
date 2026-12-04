@@ -33,6 +33,7 @@
    just the cards. Methods (d = the deck slot being read/written):
      saveExtras(d) / applySaved(saved, d)      extras kept in the browser's saved decks
      jsonFields(d) / applyJson(file, d)        extras in the .json deck file
+     fromOutsideJson(file, find)               (optional) rewrite another program's decklist .json as our own deck file
      textSetupLines(d) / textSideListLines(d)    extra lines in the .txt decklist
      parseTextLine(line, ctx)                  true if the line is a game-specific one
      parseTextItem(ctx, match)                 true if a "3x Name" line belongs to a game-specific section
