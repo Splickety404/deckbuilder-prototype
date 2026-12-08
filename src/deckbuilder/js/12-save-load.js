@@ -96,6 +96,7 @@ document.getElementById('btnLoadDeck').addEventListener('click', ()=>{
    so there's a single place that decides .json vs .txt parsing and closes the modal. */
 function handleImportFile(file){
   if(!file) return;
+  if(file.name.toLowerCase().endsWith('.pdf')){ handleImportPdf(file); return; }
   const reader = new FileReader();
   reader.onload = ()=>{
     try{
@@ -106,6 +107,29 @@ function handleImportFile(file){
     }catch(err){ toast('Import failed: '+err.message); }
   };
   reader.readAsText(file);
+}
+// A Print & Play PDF from this app carries its exact decklist hidden in the file's
+// properties (see PDF_DECK_MARKER in 13-export.js). Pull it out and import it like a .json.
+function handleImportPdf(file){
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const d = deckJsonFromPdfBytes(new Uint8Array(reader.result));
+      if(!d) throw new Error('no decklist found in that PDF — PDFs exported before this feature was added do not carry one, so load the .json or .txt instead');
+      importDeckFromJson(d, {add: keepExistingOnImport()});
+      document.getElementById('loadModal').classList.add('hidden');
+    }catch(err){ toast('Import failed: '+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function deckJsonFromPdfBytes(bytes){
+  const text = new TextDecoder('latin1').decode(bytes);
+  const m = text.match(new RegExp(PDF_DECK_MARKER + '([A-Za-z0-9+/=]+)'));
+  if(!m) return null;
+  const bin = atob(m[1]);
+  const out = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder('utf-8').decode(out));
 }
 document.getElementById('btnImportFile').addEventListener('click', ()=> document.getElementById('importFileInput').click());
 document.getElementById('importFileInput').addEventListener('change', (e)=>{
@@ -139,7 +163,7 @@ document.getElementById('importFileInput').addEventListener('change', (e)=>{
     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if(!file){ toast('No file detected in drop.'); return; }
     const name = file.name.toLowerCase();
-    if(!name.endsWith('.txt') && !name.endsWith('.json')){ toast('Please drop a .txt or .json deck file.'); return; }
+    if(!name.endsWith('.txt') && !name.endsWith('.json') && !name.endsWith('.pdf')){ toast('Please drop a .txt, .json, or Print & Play .pdf deck file.'); return; }
     handleImportFile(file);
   });
 })();

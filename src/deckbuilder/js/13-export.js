@@ -109,6 +109,15 @@ async function urlToDataUrl(url){
   return canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
 }
 
+// Marks the hidden decklist inside an exported PDF (read back by deckJsonFromPdfBytes in 12-save-load.js).
+const PDF_DECK_MARKER = 'EOO-DECKLIST:';
+function utf8ToBase64(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for(let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
 document.getElementById('optExportPdf').addEventListener('click', async ()=>{
   const prog = document.getElementById('export-progress');
   prog.style.display='block';
@@ -172,6 +181,13 @@ document.getElementById('optExportPdf').addEventListener('click', async ()=>{
     const shown = uniq.slice(0,10).join(', ') + (uniq.length>10 ? `, and ${uniq.length-10} more` : '');
     prog.textContent = `Done, with ${failCount} image(s) that failed to embed (drawn as text instead): ${shown}. Try exporting again in a minute.`;
   } else prog.textContent = 'Done!';
+  // Tuck the exact decklist (the same data as the .json export) inside the PDF's file
+  // properties, so dropping this PDF back into Load restores the deck. It's base64 text
+  // behind a marker, which survives the PDF format untouched and is easy to find again.
+  doc.setProperties({
+    title: document.getElementById('deckNameInput').value.trim() || 'Untitled Deck',
+    keywords: PDF_DECK_MARKER + utf8ToBase64(JSON.stringify(deckJsonData(new Date().toISOString()))),
+  });
   doc.save(deckFileBase() + '_print_and_play.pdf');
 });
 

@@ -323,10 +323,10 @@
         </div>
         <div id="loadPaneMine">
           <div id="importDropZone" style="width:100%;box-sizing:border-box;border:2px dashed var(--border);border-radius:var(--radius-sm);padding:14px 10px;text-align:center;margin-bottom:10px;color:var(--text-soft);transition:background .1s,border-color .1s;">
-            Drag &amp; drop a .txt or .json deck file (or a booster .json) here, or
+            Drag &amp; drop a .txt or .json deck file, a Print &amp; Play .pdf, or a booster .json here, or
             <div class="btn" id="btnImportFile" style="justify-content:center;margin-top:8px;">Choose a file…</div>
           </div>
-          <input type="file" id="importFileInput" accept=".txt,.json">
+          <input type="file" id="importFileInput" accept=".txt,.json,.pdf">
           <textarea id="importPasteText" rows="5" placeholder="…or paste a decklist here (e.g. &quot;3x Card Name&quot; per line — no header needed)" style="width:100%;box-sizing:border-box;margin-bottom:6px;font:inherit;font-size:13px;padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:inherit;resize:vertical;"></textarea>
           <div class="btn" id="btnImportPaste" style="justify-content:center;margin-bottom:6px;">Load pasted text</div>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-soft);margin-bottom:10px;cursor:pointer;" title="Ticked: pasted text and deck files are added to your decks (e.g. several booster lists). Unticked: they replace the current deck.">
